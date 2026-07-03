@@ -183,7 +183,7 @@ function App() {
 }
 
 // Componente hijo — los recibe
-function Tarjeta(props) {  // "props" es como una arreglo que contiene los valores de los props
+function Tarjeta(props) {  // "props" es como un objeto que contiene los valores de los props
   return (
     <div className="tarjeta">
       <img src={props.foto} />
@@ -259,7 +259,7 @@ function Tarjeta({ nombre, foto, rol }) {
 Tres instancias del mismo componente, tres resultados distintos. Y si mañana cambias el diseño de `Tarjeta`, las tres se actualizan solas.
 
 ### La regla más importante de los props
-Los props son de solo lectura. **Un componente hijo nunca puede modificar los props que recibe:**, ni tampoco puede modificar variables dentro del componente hijo.
+Los props son de solo lectura. **Un componente hijo nunca puede modificar los props que recibe**, ni tampoco puede modificar variables dentro del componente hijo.
 ```
 function Tarjeta({ nombre }) {
   nombre = "otro nombre"; // ❌ Nunca hagas esto
@@ -267,8 +267,310 @@ function Tarjeta({ nombre }) {
 }
 ```
 Los datos fluyen en una sola dirección: de padre a hijo. Siempre. Si un hijo necesita cambiar algo, hay otros mecanismos para eso,
-que es exactamente lo que veremos con useState.
+que es exactamente lo que veremos con `useState`.
 
 ## UseState
+Con lo que sabes hasta ahora, tus componentes son estáticos — muestran datos, pero no cambian. Si el usuario hace clic en algo, no pasa nada.
+El problema es que JavaScript normal no funciona para esto:
+```
+function Contador() {
+  let cuenta = 0; // ❌ variable normal
+
+  return (
+    <div>
+      <p>{cuenta}</p>
+      <button onClick={() => cuenta++}>Sumar</button>
+    </div>
+  );
+}
+```
+Esto no funciona. `cuenta` cambia en memoria, pero React no se entera — nunca vuelve a dibujar el componente. Las variables normales en JavaScript (como let cuenta = 0) son "mudas". Cuando tú haces `cuenta++`, el procesador de la computadora cambia un número en la memoria RAM, pero nadie le avisa a React.
+
+JavaScript puro no tiene un sistema automático que diga: "Oigan todos, ¡la variable `cuenta` acaba de cambiar!". Como no hay ninguna alarma, React no tiene idea de que algo ocurrió y, por lo tanto, no vuelve a ejecutar la función para redibujar la pantalla.
+
+Además, hay otro problema: las funciones en JavaScript se limpian al terminar. Si por alguna otra razón el componente se volviera a dibujar, la línea `let cuenta = 0`; se ejecutaría otra vez, reiniciando tu contador a cero. ¡Perderías el progreso!
+
+React no puede adivinar cuándo cambias una variable común de JavaScript. Necesita que uses sus propias herramientas (useState) para poder enterarse de los cambios y activar el proceso de redibujo.
+
+### useState es la solución
+`useState` es básicamente un arreglo que tiene dos valores: el que defines dentro de su paréntesis y una función
+```
+import { useState } from "react";
+
+function Contador() {
+  const [cuenta, setCuenta] = useState(0); // el estado es el numero de la cuenta
+
+  return (
+    <div>
+      <p>{cuenta}</p>
+      <button onClick={() => setCuenta(cuenta + 1)}>Sumar</button>
+    </div>
+  );
+}
+```
+Ahora cuando el usuario hace clic, la pantalla se actualiza. Analicemos la línea clave:
+```
+const [cuenta, setCuenta] = useState(0);
+```
+
+Lo que estás viendo ahí es un concepto de JavaScript llamado desestructuración de arreglos (array destructuring).
+Cuando tú ejecutas `useState(0)`, React te devuelve un arreglo con exactamente dos elementos. En lugar de acceder a ellos por su posición (como arreglo[0] y arreglo[1]), JavaScript te permite guardarlos directamente en variables usando los corchetes [ ] a la izquierda.
+
+#### ¿Cómo se divide ese arreglo?
+El orden aquí es sagrado. `useState` siempre te va a devolver la estructura de la siguiente manera:
+
+- El primer elemento (`cuenta`): Es la variable que guarda el valor actual del estado. Como le pasaste un 0 entre los paréntesis de `useState(0)`, el valor inicial de `cuenta` será 0.
+
+- El segundo elemento (`setCuenta`): Es una función especial que React te da para que puedas modificar el valor de la variable anterior y, al mismo tiempo, le avise a la pantalla que debe actualizarse (renderizarse) con el nuevo número.
+
+#### Para verlo de forma más clara:
+Si no existiera la desestructuración de arreglos, tendrías que escribir el mismo código de una manera mucho más larga y aburrida, que se vería así:
+```
+// Esto es exactamente lo mismo que tienes en tu imagen:
+const miEstado = useState(0); // Devuelve un arreglo: [0, function]
+
+const cuenta = miEstado[0];    // Primer elemento (el valor)
+const setCuenta = miEstado[1]; // Segundo elemento (la función)
+```
+
+### La regla fundamental
+Nunca modificas el estado directamente. Siempre usas la función setter:
+```
+// ❌ Nunca así
+cuenta = cuenta + 1;
+cuenta++;
+
+// ✅ Siempre así
+setCuenta(cuenta + 1);
+```
+Cuando llamas a `setCuenta`, React sabe que el estado cambió, re-ejecuta la función del componente, y actualiza solo lo que cambió en el DOM. Eso es el ciclo de vida básico de React.
+
+### ¿Cómo opera React con el navegador y JavaScript?
+Para entender cómo cooperan, imagínalos como tres departamentos en una empresa de construcción:
+
+- El Navegador (El Terreno Real / El DOM): Es la pantalla que ve el usuario. Modificar el navegador directamente (con comandos viejos de JavaScript como `document.appendChild`) es una operación muy "pesada" y lenta para la computadora.
+
+- JavaScript (El Arquitecto): Es el lenguaje de programación plano. Calcula los números, maneja los clics, pero por sí solo no sabe cómo dibujar interfaces de forma eficiente.
+
+- React (El Contratista Inteligente): Se mete en el medio de los dos para hacer el trabajo eficiente.
+
+#### El proceso paso a paso:
+1. El renderizado inicial: Cuando tu aplicación arranca, React ejecuta la función `Contador()`. Al ver el código que pusiste dentro del `return`, React crea un plano digital llamado Virtual DOM (una copia exacta de la pantalla pero en la memoria de React, que es ultrarrápida).
+
+2. La entrega al Navegador: React toma ese plano digital y traza, de una sola vez, el HTML real en el navegador.
+
+3. El "Anclaje" del Estado: Cuando usas `useState(0)`, le estás diciendo a React: "Por favor, guarda este 0 en tu caja fuerte personal, fuera de mi función". React te devuelve la variable y una función especial, que lo nombramos como `setCuenta` en el destructuring.
+
+#### ¿Por qué `setCuenta` si funciona?
+La función `setCuenta` no es una simple asignación. **Es un disparador de eventos interno**. Cuando tú ejecutas `setCuenta(cuenta + 1)`, ocurren dos cosas de inmediato:
+
+- Paso A: React va a su "caja fuerte" y cambia el 0 por un 1.
+
+- Paso B (La Alarma): `setCuenta` activa una alerta interna que le dice al motor de React: "¡El componente `Contador` tiene datos nuevos! Por favor, vuelve a ejecutarlo inmediatamente".
+
+**Al recibir la alarma, React vuelve a correr la función, genera un nuevo plano digital (Virtual DOM), lo compara con el anterior y actualiza el navegador real en milisegundos.**
+
+En conclusión: React no puede adivinar cuándo cambias una variable común de JavaScript. Necesita que uses sus propias herramientas (useState) para poder enterarse de los cambios y activar el proceso de redibujo.
+
+### El estado puede ser cualquier tipo de dato
+```
+// Número
+const [edad, setEdad] = useState(25);
+
+// String
+const [nombre, setNombre] = useState("Mario");
+
+// Booleano — muy común para mostrar/ocultar cosas
+const [visible, setVisible] = useState(false);
+
+// Objeto
+const [usuario, setUsuario] = useState({ nombre: "Mario", rol: "Dev" });
+
+// Array
+const [tareas, setTareas] = useState([]);
+```
+
+### Ejemplo más realista: un toggle
+Un patrón que vas a usar constantemente: mostrar u ocultar algo.
+
+```
+function Panel() {
+  const [abierto, setAbierto] = useState(false);
+
+  return (
+    <div>
+      <button onClick={() => setAbierto(!abierto)}>  // La función setter cambia el estado en el virtual DOM.
+        {abierto ? "Cerrar" : "Abrir"} // Si abierto es true entonces muestra un texto en el botón que diga "Cerrar"
+      </button> 
+
+      {abierto && <p>Contenido del panel</p>}  // Hace cálculo usando lógica matemática 1 ^ p = p en caso de true
+    </div>
+  );
+}
+```
+
+### Estado con objetos — cuidado importante
+Cuando el estado es un objeto, no puedes mutar solo una propiedad. Tienes que crear un objeto nuevo con el spread operator:
+```
+const [usuario, setUsuario] = useState({ nombre: "Mario", rol: "Dev" });
+
+// ❌ Esto no funciona — React no detecta el cambio
+usuario.nombre = "Ana"; // No puedes ejecutar cambios sin que react se entere. Para eso se usa el useState
+setUsuario(usuario);
+
+// ✅ Esto sí — creas un objeto nuevo
+setUsuario({ ...usuario, nombre: "Ana" });
+```
+`{ ...usuario, nombre: "Ana" }` copia todas las propiedades de `usuario` y sobreescribe solo `nombre`. React compara el objeto anterior con el nuevo y detecta que cambió.
+
+### Ejemplo completo — los tres conceptos juntos
+Aquí componentes, props y useState trabajando en conjunto:
+```
+import { useState } from "react";
+
+function BotonLike({ etiqueta }) {
+  const [likes, setLikes] = useState(0);
+
+  return (
+    <button onClick={() => setLikes(likes + 1)}>
+      {etiqueta} : {likes} ❤️ // Construyes tres botones en pantalla (React, Node.js, PostgreSQL) con su primer estado (0)
+    </button>
+  );
+}
+
+function App() {
+  return (
+    <div>
+      <BotonLike etiqueta="React" />
+      <BotonLike etiqueta="Node.js" />
+      <BotonLike etiqueta="PostgreSQL" />
+    </div>
+  );
+}
+```
+
+Cada `BotonLike` tiene su propio estado independiente. **Darle like a React no afecta el contador de Node.js**. Eso es importante: **el estado vive dentro del componente, no es compartido entre instancias.**
+
+Si cambia el estado, React vuelve a ejecutar la función del componente y recalcula cómo debería verse la interfaz de usuario. Luego actualiza únicamente las partes de la pantalla que realmente cambiaron.
+
+## useEffect
+Todo lo que has visto hasta ahora pasa dentro de React: props que llegan, estado que cambia, la UI que se redibuja. Pero en una app real necesitas conectarte con cosas que están fuera de React: pedir datos a una API, guardar algo en localStorage, iniciar un timer, suscribirte a un evento del navegador. A eso se le llama efecto secundario (side effect), cualquier cosa que tu componente hace además de simplemente renderizar.
+```
+function Perfil() {
+  // ❌ Esto es un problema: Si ya le entregaste una vez datos al cliente no vas a querer hacerlo varias veces sin que lo solicite.
+  fetch("https://api.com/usuario") 
+    .then(res => res.json())
+    .then(data => console.log(data));
+
+  return <div>...</div>;
+}
+```
+Si haces el `fetch` directamente en el cuerpo del componente, se ejecuta en cada render. Si ejecutas en el `return` un `useState`, cada vez que cambia cualquier estado, vuelve a pedir los datos, infinitamente. Necesitas una forma de decir "ejecuta esto, pero no en cada render, solo cuando corresponda". Eso es `useEffect`.
+
+### La sintaxis básica
+```
+import { useState, useEffect } from "react";
+
+function Perfil() {
+  const [usuario, setUsuario] = useState(null);
+
+  useEffect(() => {
+    fetch("https://api.com/usuario")
+      .then(res => res.json())
+      .then(data => setUsuario(data));
+  }, []);
+
+  return <div>{usuario ? usuario.nombre : "Cargando..."}</div>;
+}
+```
+`useEffect` recibe dos argumentos:
+
+1. Una función — el código que quieres ejecutar
+2. Un array de dependencias — [] en este caso
+
+Ese segundo argumento es la parte más importante de todo el hook.
+
+### El array de dependencias — controla cuándo se ejecuta
+Hay tres formas de usarlo, y cada una tiene un comportamiento completamente distinto:
+```
+// 1. Sin array — se ejecuta en CADA render
+useEffect(() => {
+  console.log("Me ejecuto siempre");
+});
+
+// 2. Array vacío — se ejecuta UNA SOLA VEZ, al montar el componente
+useEffect(() => {
+  console.log("Me ejecuto solo al inicio");
+}, []);
+
+// 3. Array con valores — se ejecuta cuando ESOS valores cambian
+useEffect(() => {
+  console.log("El id cambió, vuelvo a pedir datos");
+}, [id]);
+```
+
+El caso más común en la práctica es el número 2 y el número 3. El caso 1 (sin array) casi nunca es lo que quieres — normalmente causa loops o renders innecesarios.
+
+### Ejemplo con dependencia real
+Digamos que tienes un componente que muestra el detalle de un usuario según su `id`, y ese `id` puede cambiar (por ejemplo, el usuario navega a otro perfil):
+
+```
+function Perfil({ id }) {
+  const [usuario, setUsuario] = useState(null);
+
+  useEffect(() => {
+    setUsuario(null); // opcional: limpiar mientras carga el nuevo
+    fetch(`https://api.com/usuario/${id}`)
+      .then(res => res.json())
+      .then(data => setUsuario(data));
+  }, [id]);
+
+  return <div>{usuario ? usuario.nombre : "Cargando..."}</div>;
+}
+```
+Cada vez que id cambia, useEffect se vuelve a ejecutar y trae los datos del nuevo usuario. Si id no cambia, aunque el componente se re-renderice por otra razón, el efecto no se repite.
+
+### La función de limpieza (cleanup)
+Algunos efectos necesitan "deshacerse" cuando el componente desaparece o antes de volver a ejecutarse. Para eso, `useEffect` puede retornar una función:
+```
+useEffect(() => {
+  const timer = setInterval(() => {
+    console.log("tick");
+  }, 1000);
+
+  return () => clearInterval(timer); // cleanup
+}, []);
+```
+React ejecuta esa función de limpieza automáticamente cuando el componente se desmonta (desaparece de la pantalla), o justo antes de volver a correr el efecto si las dependencias cambian.
+Esto es crítico para evitar fugas de memoria: si no limpias un setInterval o una suscripción, sigue corriendo aunque el componente ya no exista.
+
+### El error más común: el loop infinito
+```
+function Contador() {
+  const [cuenta, setCuenta] = useState(0);
+
+  // ❌ Loop infinito
+  useEffect(() => {
+    setCuenta(cuenta + 1);
+  }); // sin array de dependencias
+
+  return <p>{cuenta}</p>;
+}
+```
+Qué pasa aquí: el componente renderiza → el efecto corre → setCuenta cambia el estado → React vuelve a renderizar → el efecto corre otra vez → y así infinitamente. Esta es la razón número uno por la que principiantes rompen su app con `useEffect`. La regla mental: si dentro del efecto estás llamando a un setter que depende de una dependencia mal puesta (o ausente), revisa el array.
+
+### Conectando con tu experiencia backend
+
+
+
+
+
+
+
+
+
+
+
+
 
 
