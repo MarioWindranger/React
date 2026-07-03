@@ -486,7 +486,7 @@ function Perfil() {
 `useEffect` recibe dos argumentos:
 
 1. Una función — el código que quieres ejecutar
-2. Un array de dependencias — [] en este caso
+2. Un array de dependencias — `[]` en este caso
 
 Ese segundo argumento es la parte más importante de todo el hook.
 
@@ -528,7 +528,7 @@ function Perfil({ id }) {
   return <div>{usuario ? usuario.nombre : "Cargando..."}</div>;
 }
 ```
-Cada vez que id cambia, useEffect se vuelve a ejecutar y trae los datos del nuevo usuario. Si id no cambia, aunque el componente se re-renderice por otra razón, el efecto no se repite.
+Cada vez que `id` cambia, useEffect se vuelve a ejecutar y trae los datos del nuevo usuario. Si `id` no cambia, aunque el componente se re-renderice por otra razón, el efecto no se repite.
 
 ### La función de limpieza (cleanup)
 Algunos efectos necesitan "deshacerse" cuando el componente desaparece o antes de volver a ejecutarse. Para eso, `useEffect` puede retornar una función:
@@ -557,7 +557,7 @@ function Contador() {
   return <p>{cuenta}</p>;
 }
 ```
-Qué pasa aquí: el componente renderiza → el efecto corre → setCuenta cambia el estado → React vuelve a renderizar → el efecto corre otra vez → y así infinitamente. Esta es la razón número uno por la que principiantes rompen su app con `useEffect`. La regla mental: si dentro del efecto estás llamando a un setter que depende de una dependencia mal puesta (o ausente), revisa el array.
+Qué pasa aquí: el componente renderiza → el efecto corre → `setCuenta` cambia el estado → React vuelve a renderizar → el efecto corre otra vez → y así infinitamente. Esta es la razón número uno por la que principiantes rompen su app con `useEffect`. La regla mental: si dentro del efecto estás llamando a un setter que depende de una dependencia mal puesta (o ausente), revisa el array.
 
 ### Conectando con tu experiencia backend
 
