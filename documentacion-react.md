@@ -44,13 +44,13 @@ function Saludo() {
 Esa función `Saludo` es un componente. Y ese "HTML" que devuelve — `<h1>Hola, mundo</h1>` — no es HTML real, es JSX.
 
 ### ¿Qué es JSX?
-JSX es una extensión de sintaxis que te permite escribir algo que parece HTML dentro de JavaScript. Como no es HTML puro, el navegador no lo entiende directamente — una herramienta llamada Babel lo transforma a JavaScript puro antes de ejecutarse:
+JSX es una extensión de sintaxis que te permite escribir algo que parece HTML dentro de JavaScript. Como no es HTML puro, el navegador no lo entiende directamente — un compilador (que puede ser babel) lo transforma a JavaScript puro antes de ejecutarse:
 
 ```
 // Lo que tú escribes (JSX)
 const elemento = <h1> Hola </h1>;
 
-// Lo que Babel genera (JS puro)
+// Lo que el compilador genera (JS puro)
 const elemento = React.createElement("h1", null, "Hola");
 ```
 Nunca vas a escribir `React.createElement` a mano porque JSX existe precisamente para evitarlo. Pero es útil saber qué hay debajo.
@@ -314,7 +314,7 @@ const [cuenta, setCuenta] = useState(0);
 ```
 
 Lo que estás viendo ahí es un concepto de JavaScript llamado desestructuración de arreglos (array destructuring).
-Cuando tú ejecutas `useState(0)`, React te devuelve un arreglo con exactamente dos elementos. En lugar de acceder a ellos por su posición (como arreglo[0] y arreglo[1]), JavaScript te permite guardarlos directamente en variables usando los corchetes [ ] a la izquierda.
+Cuando tú ejecutas `useState(0)`, React te devuelve un arreglo con exactamente dos elementos. En lugar de acceder a ellos por su posición (como arreglo[0] y arreglo[1]), JavaScript te permite guardarlos directamente en variables usando los corchetes `[ ]` a la izquierda.
 
 #### ¿Cómo se divide ese arreglo?
 El orden aquí es sagrado. `useState` siempre te va a devolver la estructura de la siguiente manera:
@@ -424,7 +424,7 @@ setUsuario({ ...usuario, nombre: "Ana" });
 `{ ...usuario, nombre: "Ana" }` copia todas las propiedades de `usuario` y sobreescribe solo `nombre`. React compara el objeto anterior con el nuevo y detecta que cambió.
 
 ### Ejemplo completo — los tres conceptos juntos
-Aquí componentes, props y useState trabajando en conjunto:
+Aquí componentes, props y `useState` trabajando en conjunto:
 ```
 import { useState } from "react";
 
@@ -528,7 +528,7 @@ function Perfil({ id }) {
   return <div>{usuario ? usuario.nombre : "Cargando..."}</div>;
 }
 ```
-Cada vez que `id` cambia, useEffect se vuelve a ejecutar y trae los datos del nuevo usuario. Si `id` no cambia, aunque el componente se re-renderice por otra razón, el efecto no se repite.
+**Cada vez que `id` cambia, useEffect se vuelve a ejecutar y trae los datos del nuevo usuario**. Si `id` no cambia, aunque el componente se re-renderice por otra razón, el efecto no se repite.
 
 ### La función de limpieza (cleanup)
 Algunos efectos necesitan "deshacerse" cuando el componente desaparece o antes de volver a ejecutarse. Para eso, `useEffect` puede retornar una función:
@@ -541,8 +541,10 @@ useEffect(() => {
   return () => clearInterval(timer); // cleanup
 }, []);
 ```
+**El código dentro de `useEffect` se ejecuta después de que React renderiza el componente.**
+
 React ejecuta esa función de limpieza automáticamente cuando el componente se desmonta (desaparece de la pantalla), o justo antes de volver a correr el efecto si las dependencias cambian.
-Esto es crítico para evitar fugas de memoria: si no limpias un setInterval o una suscripción, sigue corriendo aunque el componente ya no exista.
+Esto es crítico para evitar fugas de memoria: si no limpias un `setInterval` o una suscripción, sigue corriendo aunque el componente ya no exista.
 
 ### El error más común: el loop infinito
 ```
@@ -560,6 +562,157 @@ function Contador() {
 Qué pasa aquí: el componente renderiza → el efecto corre → `setCuenta` cambia el estado → React vuelve a renderizar → el efecto corre otra vez → y así infinitamente. Esta es la razón número uno por la que principiantes rompen su app con `useEffect`. La regla mental: si dentro del efecto estás llamando a un setter que depende de una dependencia mal puesta (o ausente), revisa el array.
 
 ### Conectando con tu experiencia backend
+Ya que tu stack es Node/Express/Prisma, el patrón que más vas a usar en la práctica es exactamente el del segundo ejemplo: `useEffect` con array vacío `[]` para hacer un `fetch` a tu propia API REST apenas se monta el componente — es el equivalente frontend de "cuando arranca esta pantalla, pide los datos".
+```
+function ListaTareas() {
+  const [tareas, setTareas] = useState([]);
+  const [cargando, setCargando] = useState(true);
+
+  useEffect(() => {
+    fetch("http://localhost:3000/api/tareas")
+      .then(res => res.json())
+      .then(data => {
+        setTareas(data);
+        setCargando(false);
+      });
+  }, []);
+
+  if (cargando) return <p>Cargando...</p>;
+
+  return (
+    <ul>
+      {tareas.map(t => <li key={t.id}> {t.nombre} </li>)}
+    </ul>
+  );
+}
+```
+Este patrón — estado para los datos, estado para el loading, useEffect para el fetch — es prácticamente el "hola mundo" de conectar React con un backend como el tuyo.
+
+## ¿Qué es Vite?
+Es una herramienta que arma y sirve tu proyecto de React durante el desarrollo. No es un framework, es mas como un "motor" que corre detrás de escena mientras programas. Para entender porque existe hay que ver que problema resuelve.
+
+Cuando escribes esto: 
+```
+function Saludo() {
+  return <h1>Hola</h1>;
+}
+```
+El navegador no puede ejecutar ese código directamente. `<h1> Hola </h1>` dentro de JavaScript no es válido para él. Como vimos antes, esto es JSX, y necesita transformarse a `React.createElement(...)` antes de poder correr.
+
+Además, en tu proyecto real vas a tener docenas de archivos `.jsx` separados (App.jsx, ListaUsuarios.jsx, TarjetaUsuario.jsx), y el navegador necesita recibir un solo archivo JavaScript final, no veinte archivos sueltos importándose entre sí a su manera. 
+Entonces alguien tiene que:
+
+1. Transformar todo el JSX a JavaScript normal.
+2. Juntar todos tus archivos en uno (o unos pocos) optimizados.
+3. Servir eso en un servidor local mientras programas.
+4. Actualizar el navegador automáticamente cada vez que guardas un cambio.
+
+Eso es exactamente lo que hace Vite.
+
+### ¿Cómo usar Vite para crear un proyecto de React?
+1. Abrimos una cmd y vamos a nuestro proyecto donde queremos correr Vite y lo instalamos desde ahí:
+```
+npm create vite@latest mi-frontend -- --template react
+```
+
+Esto te genera una carpeta dentro de tu carpeta raiz, con una estructura ya armada:
+```
+mi-frontend/
+├── index.html
+├── package.json
+├── vite.config.js
+└── src/
+    ├── App.jsx
+    └── main.jsx
+```
+Y cuando corres:
+```
+npm run dev
+```
+
+Vite levanta un servidor local (típicamente http://localhost:5173) que:
+
+- Sirve tu app en el navegador.
+- Transforma tu JSX en tiempo real.
+- Detecta cambios en tus archivos y actualiza la pantalla sola, sin que tengas que refrescar manualmente (a esto se le llama Hot Reload).
+
+### ¿ Por qué el navegador necesita que Vite le sirva un servidor ?
+Si tienes un archivo `index.html` normal, y haces doble clic sobre él, el navegador lo abre directamente desde tu disco duro. No necesitas ningún servidor. Si tienes por ejemplo: 
+```
+<!DOCTYPE html>
+<html>
+<body>
+    <h1>Hola</h1>
+</body>
+</html>
+```
+El navegador entiende ese HTML perfectamente.
+
+Ahora supongamos que con React tienes:
+```
+import ListaUsuarios from "./ListaUsuarios";
+
+function App() {
+  return (
+    <div>
+      <ListaUsuarios />
+    </div>
+  );
+}
+
+export default App;
+``` 
+
+El navegador no entiende jsx, `export`, `import`, la estructura del proyecto, módulos de React, dependencias de `node_modules`.
+Entonces el navegador va a necesitar que Vite prepare todo eso antes.
+
+Cuando escribes `npm run dev` Vite crea un pequeño servidor web en tu computador. Cuando el navegador pide: `http://localhost:5173`, Vite responde: 
+```
+Aquí tienes el HTML.
+
+Aquí tienes el JavaScript.
+
+Ya convertí el JSX.
+
+Ya resolví los imports.
+
+Aquí están los archivos de React.
+```
+Es decir, Vite actúa como un intermediario.
+
+### ¿Por qué usar un servidor y no otro programa?
+Porque los navegadores están diseñados para pedir recursos mediante HTTP.
+Por ejemplo:
+```
+Navegador
+      │
+      │ GET /
+      ▼
+Servidor (Vite)
+      │
+      │ index.html
+      ▼
+Navegador
+```
+Luego el navegador pide `GET /src/main.jsx`, Vite responde: Aquí está el JavaScript convertido.
+Después el navegador pide `GET /src/App.jsx`, Vite responde: Ya transformé el JSX.
+
+### ¿Y cuándo la aplicación esté terminada?
+Cuando ejecutas el comando `npm run build` Vite genera una carpeta donde van a estar todos los archivos listos para que los pongas en producción en un servidor web. Ejemplo de carpeta que genera Vite:
+```
+dist/
+    index.html
+    assets/
+        index-3F8A2.js
+        index.css
+```
+En ese momento ya no necesitas Vite. Puedes subir esos archivos a cualquier servidor web (Apache, Nginx, Vercel, etc). Los usuarios nunca ejecutan Vite. 
+
+
+
+
+
+
 
 
 
